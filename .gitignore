@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+server/.env
 
 # Editor directories and files
 .vscode/*
@@ -26,3 +28,14 @@ dist-ssr
 # Python cache files
 __pycache__/
 *.py[cod]
+
+# Local application database
+server/data/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Local ML backup and training data
+ml/*_backup.joblib
+ml/prepilot_ml_training_dataset_60k - Copy.csv

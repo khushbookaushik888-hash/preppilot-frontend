@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
@@ -12,12 +12,22 @@ export default function Layout() {
     switch (pathname) {
       case "/dashboard":
         return "Student Readiness Dashboard";
+      case "/resume":
+        return "Resume & Claims";
+      case "/target-role":
+        return "Target Role & Evidence";
+      case "/interview-practice":
+        return "Interview Practice";
+      case "/interview-history":
+        return "Interview History";
+      case "/interview-progress":
+        return "Interview Progress";
       case "/assessment":
         return "Profile Assessment Form";
       case "/readiness":
         return "Interview Readiness Prediction";
       case "/preparation":
-        return "Preparation Roadmap & Goals";
+        return "Preparation Recommendations";
       case "/companies":
         return "Target Companies Benchmark";
       case "/profile":

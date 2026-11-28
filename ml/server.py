@@ -4,6 +4,7 @@ Uses Python's standard library http.server to expose the verified Random Forest
 inference pipeline over HTTP with CORS support. Zero external backend dependencies needed.
 """
 import json
+import os
 import sys
 from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -65,15 +66,18 @@ class PrePilotAPIHandler(BaseHTTPRequestHandler):
                 p = self.get_predictor()
                 result = p.predict(payload)
 
-                # Include live model confirmation badge in response
-                result["mode"] = "live_ml"
-                result["model_info"] = {
-                    "algorithm": "Random Forest",
-                    "accuracy": "92.89%",
-                    "records_evaluated": 60000
-                }
+                if result.get("status") == "success":
+                    result["mode"] = "live_ml"
+                    result["model_info"] = {
+                        "algorithm": "Random Forest",
+                        "accuracy": "92.89%",
+                        "records_evaluated": 60000
+                    }
 
-                self._set_headers(200)
+                response_status = 200
+                if result.get("status") == "error":
+                    response_status = 422 if result.get("error_code") == "invalid_input" else 500
+                self._set_headers(response_status)
                 self.wfile.write(json.dumps(result).encode("utf-8"))
             except Exception as e:
                 self._set_headers(400)
@@ -92,23 +96,27 @@ class PrePilotAPIHandler(BaseHTTPRequestHandler):
         sys.stdout.write(f"[PrePilot ML API] {self.address_string()} - {format%args}\n")
         sys.stdout.flush()
 
-def run_server(port=5000):
-    server_address = ("127.0.0.1", port)
+def run_server(host="127.0.0.1", port=5000):
+    server_address = (host, port)
     httpd = HTTPServer(server_address, PrePilotAPIHandler)
     print("=" * 70)
-    print(f"PrePilot ML Inference Server active at: http://127.0.0.1:{port}")
+    print(f"PrePilot ML Inference Server active at: http://{host}:{port}")
     print("Serving real Random Forest model predictions (92.89% Accuracy)")
     print("Endpoints:")
-    print(f"  - GET  http://127.0.0.1:{port}/api/health")
-    print(f"  - POST http://127.0.0.1:{port}/api/predict")
+    print(f"  - GET  http://{host}:{port}/api/health")
+    print(f"  - POST http://{host}:{port}/api/predict")
     print("=" * 70)
     httpd.serve_forever()
 
 if __name__ == "__main__":
-    port = 5000
+    host = os.environ.get(
+        "ML_HOST",
+        "0.0.0.0" if os.environ.get("NODE_ENV") == "production" else "127.0.0.1"
+    )
+    port = int(os.environ.get("ML_PORT", os.environ.get("PORT", "5000")))
     if len(sys.argv) > 1:
         try:
             port = int(sys.argv[1])
         except ValueError:
             pass
-    run_server(port)
+    run_server(host, port)

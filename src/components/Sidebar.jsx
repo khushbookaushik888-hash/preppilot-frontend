@@ -1,16 +1,17 @@
-import React from "react";
 import { NavLink, Link } from "react-router-dom";
 import {
   LayoutDashboard,
+  FileText,
+  BriefcaseBusiness,
   FileSpreadsheet,
   Target,
   Compass,
   Building2,
   User,
-  Zap,
-  Sparkles,
   ChevronRight,
-  GraduationCap
+  MessageSquareText,
+  History,
+  BarChart3
 } from "lucide-react";
 import { useStudent } from "../context/StudentContext";
 
@@ -19,9 +20,14 @@ export default function Sidebar({ isOpen, onClose }) {
 
   const navItems = [
     { name: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+    { name: "Resume & Claims", path: "/resume", icon: FileText },
+    { name: "Target Role & Evidence", path: "/target-role", icon: BriefcaseBusiness },
+    { name: "Interview Practice", path: "/interview-practice", icon: MessageSquareText },
+    { name: "Interview History", path: "/interview-history", icon: History },
+    { name: "Progress", path: "/interview-progress", icon: BarChart3 },
     { name: "Profile Assessment", path: "/assessment", icon: FileSpreadsheet },
     { name: "Readiness Prediction", path: "/readiness", icon: Target },
-    { name: "Preparation Roadmap", path: "/preparation", icon: Compass },
+    { name: "Preparation Recommendations", path: "/preparation", icon: Compass },
     { name: "Target Companies", path: "/companies", icon: Building2 },
     { name: "Student Profile", path: "/profile", icon: User },
   ];
@@ -62,14 +68,14 @@ export default function Sidebar({ isOpen, onClose }) {
         <div className="p-4 mx-3 my-3 rounded-xl bg-slate-50 border border-slate-200/80">
           <div className="flex items-center gap-3">
             <div className="flex items-center justify-center w-10 h-10 text-sm font-bold text-indigo-700 bg-indigo-100 rounded-lg">
-              {profile.name ? profile.name.charAt(0) : "S"}
+              {profile?.name ? profile.name.charAt(0) : "S"}
             </div>
             <div className="min-w-0 flex-1">
               <h4 className="text-sm font-semibold text-slate-800 truncate">
-                {profile.name || "Student Candidate"}
+                {profile?.name || "Profile not set"}
               </h4>
               <p className="text-xs text-slate-500 truncate">
-                CGPA {profile.cgpa || "—"} • {profile.degree || "B.Tech"}
+                CGPA {profile?.cgpa ?? "—"} • {profile?.degree || "—"}
               </p>
             </div>
           </div>
@@ -77,16 +83,18 @@ export default function Sidebar({ isOpen, onClose }) {
             <span className="text-slate-500">Readiness:</span>
             <span
               className={`font-semibold px-2 py-0.5 rounded-full text-[11px] ${
-                prediction.predicted_class === "Excellent"
+                !prediction?.predicted_class
+                  ? "bg-slate-100 text-slate-700"
+                  : prediction.predicted_class === "Excellent"
                   ? "bg-emerald-100 text-emerald-800"
-                  : prediction.predicted_class === "Good"
+                  : prediction?.predicted_class === "Good"
                   ? "bg-indigo-100 text-indigo-800"
-                  : prediction.predicted_class === "Average"
+                  : prediction?.predicted_class === "Average"
                   ? "bg-amber-100 text-amber-800"
                   : "bg-rose-100 text-rose-800"
               }`}
             >
-              {prediction.predicted_class || "Good"}
+              {prediction?.predicted_class || "Not assessed"}
             </span>
           </div>
         </div>
@@ -136,13 +144,13 @@ export default function Sidebar({ isOpen, onClose }) {
               }`}
             />
             <span className="font-semibold">
-              {isLiveMLConnected ? "Live Random Forest" : "Demo Simulation"}
+              {isLiveMLConnected ? "Live Random Forest"               : "Prediction Unavailable"}
             </span>
           </div>
           <p className="text-[11px] text-slate-300 leading-tight">
             {isLiveMLConnected
               ? "Trained on 60,000 records. Model Test-Set Accuracy (12,000 Held-Out Records): 92.89%."
-              : "Showing demo results. Python API is ready at port 5000."}
+              : "No live model prediction is available."}
           </p>
         </div>
 
@@ -151,7 +159,7 @@ export default function Sidebar({ isOpen, onClose }) {
           <Link to="/" className="text-indigo-600 hover:underline">
             Landing Page
           </Link>
-          <span>v1.0 Demo</span>
+          <span>PrePilot</span>
         </div>
       </aside>
     </>

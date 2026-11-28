@@ -1,35 +1,28 @@
-import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Target,
   Sparkles,
-  TrendingUp,
   AlertTriangle,
   CheckCircle2,
   Code2,
-  BookOpen,
-  ArrowUpRight,
   ChevronRight,
   Award,
-  Layers,
-  Activity,
-  Briefcase
 } from "lucide-react";
 import { useStudent } from "../context/StudentContext";
 
 export default function Dashboard() {
-  const { profile, prediction, isLiveMLConnected } = useStudent();
+  const { profile, prediction, isLiveMLConnected, isLoading, error } = useStudent();
   const navigate = useNavigate();
 
   // Extract skills breakdown
   const skills = [
-    { name: "Data Structures & Algorithms", key: "dsa_score", score: profile.dsa_score || 0, category: "Core Problem Solving" },
-    { name: "Python Programming", key: "python_score", score: profile.python_score || 0, category: "Languages" },
-    { name: "Java Programming", key: "java_score", score: profile.java_score || 0, category: "Languages" },
-    { name: "SQL & Querying", key: "sql_score", score: profile.sql_score || 0, category: "Data Systems" },
-    { name: "DBMS Concepts", key: "dbms_score", score: profile.dbms_score || 0, category: "Core CS" },
-    { name: "Communication Skills", key: "communication_score", score: profile.communication_score || 0, category: "Soft Skills" },
-    { name: "Mock Interview Performance", key: "mock_interview_score", score: profile.mock_interview_score || 0, category: "Evaluation" },
+    { name: "Data Structures & Algorithms", key: "dsa_score", score: profile?.dsa_score ?? null, category: "Core Problem Solving" },
+    { name: "Python Programming", key: "python_score", score: profile?.python_score ?? null, category: "Languages" },
+    { name: "Java Programming", key: "java_score", score: profile?.java_score ?? null, category: "Languages" },
+    { name: "SQL & Querying", key: "sql_score", score: profile?.sql_score ?? null, category: "Data Systems" },
+    { name: "DBMS Concepts", key: "dbms_score", score: profile?.dbms_score ?? null, category: "Core CS" },
+    { name: "Communication Skills", key: "communication_score", score: profile?.communication_score ?? null, category: "Soft Skills" },
+    { name: "Mock Interview Performance", key: "mock_interview_score", score: profile?.mock_interview_score ?? null, category: "Evaluation" },
   ];
 
   const strongSkills = skills.filter((s) => s.score >= 75);
@@ -73,10 +66,46 @@ export default function Dashboard() {
     }
   };
 
-  const tierStyle = getTierColor(prediction.predicted_class);
-  const solveRate = profile.coding_questions_attempted
+  const tierStyle = getTierColor(prediction?.predicted_class);
+  const solveRate = profile?.coding_questions_attempted
     ? Math.round((profile.coding_questions_solved / profile.coding_questions_attempted) * 100)
-    : 0;
+    : null;
+
+  if (isLoading) {
+    return <div className="p-6 text-sm text-slate-600">Loading your saved candidate data...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 rounded-xl border border-rose-200 bg-rose-50 text-sm text-rose-800">
+        {error}
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <div className="p-8 rounded-2xl border border-slate-200 bg-white text-center">
+        <h2 className="text-xl font-bold text-slate-900">Complete your candidate profile</h2>
+        <p className="mt-2 text-sm text-slate-600">No candidate profile or readiness prediction is saved for this account.</p>
+        <button onClick={() => navigate("/assessment")} className="mt-4 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">
+          Start assessment
+        </button>
+      </div>
+    );
+  }
+
+  if (!prediction?.mode || prediction.mode !== "live_ml") {
+    return (
+      <div className="p-8 rounded-2xl border border-amber-200 bg-amber-50">
+        <h2 className="text-xl font-bold text-slate-900">Readiness prediction unavailable</h2>
+        <p className="mt-2 text-sm text-slate-700">Your profile is saved. Run the assessment again when the prediction service is available.</p>
+        <button onClick={() => navigate("/assessment")} className="mt-4 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">
+          Try assessment
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -87,14 +116,14 @@ export default function Dashboard() {
             <Sparkles className="w-4 h-4 text-amber-300" />
             <span>AI Career Readiness Dashboard</span>
             <span className="bg-indigo-700 text-indigo-200 px-2 py-0.5 rounded-full text-[10px]">
-              {profile.degree || "B.Tech"} • Year {profile.university_year || "4"}
+              {profile.degree || "Degree not set"} • {profile.university_year || "Year not set"}
             </span>
           </div>
           <h2 className="text-2xl font-bold tracking-tight">
             Welcome back, {profile.name || "Candidate"}!
           </h2>
           <p className="text-sm text-indigo-200 mt-1 max-w-xl">
-            Targeting: <strong className="text-white">{profile.target_role_match || "Software Development Engineer (SDE)"}</strong>. Review your readiness metrics and preparation recommendations below.
+            Targeting: <strong className="text-white">{profile.target_role_match || "No target role selected"}</strong>. Review your readiness metrics and preparation recommendations below.
           </p>
         </div>
 
@@ -146,7 +175,7 @@ export default function Dashboard() {
           <div className="mt-4 pt-3 border-t border-slate-200/60 flex flex-col gap-1 text-xs">
             <span className="text-slate-500 font-medium">Model Test-Set Accuracy (12,000 Held-Out Records):</span>
             <span className="font-semibold text-indigo-700">
-              {isLiveMLConnected ? "92.89% (Live Model Verified)" : "Demo Simulation"}
+              {isLiveMLConnected ? "92.89% (Live Model Verified)" : "Model verification unavailable"}
             </span>
           </div>
         </div>
@@ -324,89 +353,21 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Recommended Next Steps Section */}
-      <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="text-base font-bold text-slate-900">Recommended Next Steps</h3>
-            <p className="text-xs text-slate-500">
-              Personalized action milestones tailored to elevate your readiness category
-            </p>
-          </div>
-          <Link
-            to="/preparation"
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
-          >
-            <span>Full Roadmap</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </Link>
+      <section className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div>
+          <h3 className="text-base font-bold text-slate-900">Evidence-based preparation</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            View recommendations only when supported by your saved candidate evidence.
+          </p>
         </div>
-
-        <div className="grid md:grid-cols-3 gap-4">
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col justify-between">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-                Coding Milestone
-              </span>
-              <h4 className="text-sm font-bold text-slate-900 mt-2">
-                Solve 50 Medium LeetCode Questions
-              </h4>
-              <p className="text-xs text-slate-600 mt-1">
-                Focus on Binary Search, Two Pointers, and Trees to hit the 300+ solved threshold.
-              </p>
-            </div>
-            <Link
-              to="/preparation"
-              className="mt-4 text-xs font-semibold text-indigo-600 hover:underline flex items-center gap-1"
-            >
-              <span>View Topics</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col justify-between">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-violet-600 bg-violet-50 px-2 py-0.5 rounded border border-violet-100">
-                Core Revision
-              </span>
-              <h4 className="text-sm font-bold text-slate-900 mt-2">
-                Revise SQL Queries & DBMS Indexing
-              </h4>
-              <p className="text-xs text-slate-600 mt-1">
-                Practice JOINs, subqueries, normalization, and ACID properties for technical screening rounds.
-              </p>
-            </div>
-            <Link
-              to="/preparation"
-              className="mt-4 text-xs font-semibold text-violet-600 hover:underline flex items-center gap-1"
-            >
-              <span>Study Guide</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col justify-between">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
-                Company Target
-              </span>
-              <h4 className="text-sm font-bold text-slate-900 mt-2">
-                Inspect 6 Company Benchmarks
-              </h4>
-              <p className="text-xs text-slate-600 mt-1">
-                Review verified industry requirements across product leaders and IT services ahead of Phase 2 company matching.
-              </p>
-            </div>
-            <Link
-              to="/companies"
-              className="mt-4 text-xs font-semibold text-emerald-600 hover:underline flex items-center gap-1"
-            >
-              <span>View Companies</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-      </div>
+        <Link
+          to="/preparation"
+          className="inline-flex items-center gap-1 self-start text-sm font-semibold text-indigo-600 hover:text-indigo-700 sm:self-auto"
+        >
+          View recommendations
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </section>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import json
 import os
 import time
+from numbers import Real
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 import joblib
@@ -84,89 +85,101 @@ class ReadinessPredictor:
 
     def validate_and_sanitize(self, profile: Dict[str, Any]) -> Tuple[bool, Dict[str, Any], List[str]]:
         """
-        Validates input dictionary, casts types, bounds values, and imputes missing items.
+        Validates every model feature without imputing, clamping, or inventing values.
         Returns: (is_valid, sanitized_profile, warnings_list)
         """
-        warnings: List[str] = []
         if not isinstance(profile, dict):
             return False, {}, ["Input profile must be a dictionary."]
 
         sanitized: Dict[str, Any] = {}
+        errors: List[str] = []
+        integer_features = {
+            "age",
+            "programming_experience_months",
+            "coding_questions_attempted",
+            "coding_questions_solved",
+            "easy_questions_solved",
+            "medium_questions_solved",
+            "hard_questions_solved",
+            "projects_count",
+            "certifications_count",
+            "prepilot_tests_taken",
+        }
 
         # 1. Process Numeric Features
         for feat in self.numeric_features:
             val = profile.get(feat, None)
             if val is None or val == "":
-                # Impute with training median as fallback
-                fallback_val = self.medians.get(feat, 50.0)
-                sanitized[feat] = fallback_val
-                warnings.append(f"Missing numeric feature '{feat}'; defaulted to benchmark median {fallback_val}.")
+                errors.append(f"Missing required numeric feature '{feat}'.")
                 continue
 
-            try:
-                num_val = float(val)
-            except (ValueError, TypeError):
-                fallback_val = self.medians.get(feat, 50.0)
-                sanitized[feat] = fallback_val
-                warnings.append(f"Invalid non-numeric value for '{feat}'; defaulted to median {fallback_val}.")
+            if isinstance(val, bool) or not isinstance(val, Real):
+                errors.append(f"Invalid numeric type for '{feat}'.")
                 continue
 
-            # Range sanity checks and clamping
-            if feat == "cgpa":
-                if num_val < 0.0 or num_val > 10.0:
-                    clamped = max(0.0, min(10.0, num_val))
-                    warnings.append(f"CGPA {num_val} is outside [0.0, 10.0]; clamped to {clamped}.")
-                    num_val = clamped
-            elif "percentage" in feat or "score" in feat:
-                if num_val < 0.0 or num_val > 100.0:
-                    clamped = max(0.0, min(100.0, num_val))
-                    warnings.append(f"Score '{feat}' {num_val} outside [0.0, 100.0]; clamped to {clamped}.")
-                    num_val = clamped
-            elif "count" in feat or "solved" in feat or "attempted" in feat or "months" in feat or "hours" in feat or "tests" in feat:
-                if num_val < 0.0:
-                    warnings.append(f"Negative count for '{feat}' {num_val}; clamped to 0.")
-                    num_val = 0.0
+            num_val = float(val)
+            if not np.isfinite(num_val):
+                errors.append(f"'{feat}' must be a finite number.")
+                continue
+
+            if feat in integer_features and not num_val.is_integer():
+                errors.append(f"'{feat}' must be a whole number.")
+                continue
+
+            if feat == "age" and num_val < 1:
+                errors.append("'age' must be greater than zero.")
+                continue
+            if feat == "cgpa" and not 0 <= num_val <= 10:
+                errors.append("'cgpa' must be between 0 and 10.")
+                continue
+            if ("score" in feat or "percentage" in feat) and not 0 <= num_val <= 100:
+                errors.append(f"'{feat}' must be between 0 and 100.")
+                continue
+            if feat == "study_hours_per_week" and not 0 <= num_val <= 168:
+                errors.append("'study_hours_per_week' must be between 0 and 168.")
+                continue
+            if feat in integer_features - {"age"} and num_val < 0:
+                errors.append(f"'{feat}' cannot be negative.")
+                continue
+            if feat == "prepilot_usage_hours" and num_val < 0:
+                errors.append("'prepilot_usage_hours' cannot be negative.")
+                continue
 
             sanitized[feat] = num_val
 
         # 2. Process Categorical Features
-        # target_role_match
-        role = profile.get("target_role_match")
-        if not role:
-            default_role = "Software Development Engineer (SDE)"
-            sanitized["target_role_match"] = default_role
-            warnings.append(f"Missing 'target_role_match'; defaulted to '{default_role}'.")
-        else:
-            role_str = str(role).strip()
-            if role_str not in self.supported_roles:
-                warnings.append(f"Unseen target role '{role_str}'. Will be encoded gracefully by pipeline.")
-            sanitized["target_role_match"] = role_str
+        categorical_options = {
+            "target_role_match": self.supported_roles,
+            "university_year": self.metadata.get("feature_specifications", {}).get("supported_years", []),
+            "degree": self.metadata.get("feature_specifications", {}).get("supported_degrees", []),
+            "specialization": self.metadata.get("feature_specifications", {}).get("supported_specializations", []),
+        }
+        for feat in self.categorical_features:
+            value = profile.get(feat)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"Missing or invalid required categorical feature '{feat}'.")
+                continue
 
-        # university_year
-        year = profile.get("university_year")
-        if not year:
-            sanitized["university_year"] = "Fourth Year"
-            warnings.append("Missing 'university_year'; defaulted to 'Fourth Year'.")
-        else:
-            sanitized["university_year"] = str(year).strip()
+            category = value.strip()
+            allowed_values = categorical_options.get(feat, [])
+            if category not in allowed_values:
+                errors.append(f"Unsupported value for '{feat}': '{category}'.")
+                continue
+            sanitized[feat] = category
 
-        # degree
-        deg = profile.get("degree")
-        if not deg:
-            sanitized["degree"] = "B.Tech"
-            warnings.append("Missing 'degree'; defaulted to 'B.Tech'.")
-        else:
-            sanitized["degree"] = str(deg).strip()
+        if "coding_questions_solved" in sanitized and "coding_questions_attempted" in sanitized:
+            if sanitized["coding_questions_solved"] > sanitized["coding_questions_attempted"]:
+                errors.append("'coding_questions_solved' cannot exceed 'coding_questions_attempted'.")
 
-        # specialization
-        spec = profile.get("specialization")
-        if not spec:
-            sanitized["specialization"] = "CSE"
-            warnings.append("Missing 'specialization'; defaulted to 'CSE'.")
-        else:
-            sanitized["specialization"] = str(spec).strip()
+        difficulty_features = ("easy_questions_solved", "medium_questions_solved", "hard_questions_solved")
+        if all(feature in sanitized for feature in difficulty_features) and "coding_questions_solved" in sanitized:
+            difficulty_total = sum(sanitized[feature] for feature in difficulty_features)
+            if difficulty_total > sanitized["coding_questions_solved"]:
+                errors.append("Difficulty-tier solved totals cannot exceed 'coding_questions_solved'.")
 
-        return True, sanitized, warnings
+        if errors:
+            return False, {}, errors
+        return True, sanitized, []
 
     def predict(self, profile: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -181,6 +194,7 @@ class ReadinessPredictor:
             latency_ms = (time.perf_counter() - start_time) * 1000.0
             return {
                 "status": "error",
+                "error_code": "invalid_input",
                 "error_message": "; ".join(warnings),
                 "predicted_class": None,
                 "confidence": None,
@@ -221,6 +235,7 @@ class ReadinessPredictor:
             latency_ms = (time.perf_counter() - start_time) * 1000.0
             return {
                 "status": "error",
+                "error_code": "inference_failed",
                 "error_message": f"Inference execution failed: {str(e)}",
                 "predicted_class": None,
                 "confidence": None,

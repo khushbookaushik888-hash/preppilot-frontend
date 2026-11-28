@@ -1,83 +1,172 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   FileSpreadsheet,
-  Send,
-  Sparkles,
   AlertCircle,
-  CheckCircle2,
   RefreshCw,
-  HelpCircle,
-  Layers,
   ArrowRight
 } from "lucide-react";
 import { useStudent } from "../context/StudentContext";
 
+const TARGET_ROLES = [
+  "AI/ML Engineer",
+  "Data Engineer / Analyst",
+  "Full Stack Web Developer",
+  "Software Development Engineer (SDE)",
+  "Technical Support / QA Engineer"
+];
+const DEGREES = ["B.Tech"];
+const UNIVERSITY_YEARS = ["First Year", "Second Year", "Third Year", "Fourth Year"];
+const SPECIALIZATIONS = ["CSE", "CSE (AI/ML)", "Data Science", "ECE", "Information Technology"];
+const UNSUPPORTED_CATEGORY = "__unsupported__";
+
+const MODEL_NUMERIC_FIELDS = [
+  { name: "age", label: "Age", min: 1, integer: true, help: "Your age in completed years." },
+  { name: "cgpa", label: "CGPA", min: 0, max: 10, step: "0.01", help: "Your cumulative grade point average on a 0–10 scale." },
+  { name: "attendance_percentage", label: "Attendance percentage", min: 0, max: 100, step: "0.01", help: "Your attendance as a percentage from 0 to 100." },
+  { name: "study_hours_per_week", label: "Study hours per week", min: 0, max: 168, step: "0.25", help: "Hours you study in a typical week (0–168)." },
+  { name: "dsa_score", label: "DSA score", min: 0, max: 100, step: "0.01", help: "Your data structures and algorithms assessment score out of 100." },
+  { name: "java_score", label: "Java score", min: 0, max: 100, step: "0.01", help: "Your Java assessment score out of 100." },
+  { name: "python_score", label: "Python score", min: 0, max: 100, step: "0.01", help: "Your Python assessment score out of 100." },
+  { name: "oops_score", label: "OOP score", min: 0, max: 100, step: "0.01", help: "Your object-oriented programming assessment score out of 100." },
+  { name: "dbms_score", label: "DBMS score", min: 0, max: 100, step: "0.01", help: "Your database management systems assessment score out of 100." },
+  { name: "operating_systems_score", label: "Operating systems score", min: 0, max: 100, step: "0.01", help: "Your operating systems assessment score out of 100." },
+  { name: "computer_networks_score", label: "Computer networks score", min: 0, max: 100, step: "0.01", help: "Your computer networks assessment score out of 100." },
+  { name: "aptitude_score", label: "Aptitude score", min: 0, max: 100, step: "0.01", help: "Your aptitude assessment score out of 100." },
+  { name: "logical_reasoning_score", label: "Logical reasoning score", min: 0, max: 100, step: "0.01", help: "Your logical reasoning assessment score out of 100." },
+  { name: "mathematics_score", label: "Mathematics score", min: 0, max: 100, step: "0.01", help: "Your mathematics assessment score out of 100." },
+  { name: "statistics_score", label: "Statistics score", min: 0, max: 100, step: "0.01", help: "Your statistics assessment score out of 100." },
+  { name: "machine_learning_score", label: "Machine learning score", min: 0, max: 100, step: "0.01", help: "Your machine learning assessment score out of 100." },
+  { name: "deep_learning_score", label: "Deep learning score", min: 0, max: 100, step: "0.01", help: "Your deep learning assessment score out of 100." },
+  { name: "web_development_score", label: "Web development score", min: 0, max: 100, step: "0.01", help: "Your web development assessment score out of 100." },
+  { name: "sql_score", label: "SQL score", min: 0, max: 100, step: "0.01", help: "Your SQL assessment score out of 100." },
+  { name: "computer_vision_score", label: "Computer vision score", min: 0, max: 100, step: "0.01", help: "Your computer vision assessment score out of 100." },
+  { name: "programming_experience_months", label: "Programming experience (months)", min: 0, integer: true, help: "Your total programming experience in months." },
+  { name: "coding_questions_attempted", label: "Questions attempted", min: 0, integer: true, help: "The total number of coding questions you have attempted." },
+  { name: "coding_questions_solved", label: "Questions solved", min: 0, integer: true, help: "The total number of coding questions you have solved." },
+  { name: "easy_questions_solved", label: "Easy questions solved", min: 0, integer: true, help: "The number of easy coding questions you have solved." },
+  { name: "medium_questions_solved", label: "Medium questions solved", min: 0, integer: true, help: "The number of medium coding questions you have solved." },
+  { name: "hard_questions_solved", label: "Hard questions solved", min: 0, integer: true, help: "The number of hard coding questions you have solved." },
+  { name: "communication_score", label: "Communication score", min: 0, max: 100, step: "0.01", help: "Your communication assessment score out of 100." },
+  { name: "mock_interview_score", label: "Mock interview score", min: 0, max: 100, step: "0.01", help: "Your mock interview assessment score out of 100." },
+  { name: "resume_score", label: "Resume score", min: 0, max: 100, step: "0.01", help: "An existing resume assessment score out of 100; PrePilot does not calculate this score." },
+  { name: "projects_count", label: "Projects completed", min: 0, integer: true, help: "The number of projects you have completed." },
+  { name: "certifications_count", label: "Certifications", min: 0, integer: true, help: "The number of certifications you have earned." },
+  { name: "prepilot_tests_taken", label: "PrePilot tests taken", min: 0, integer: true, help: "Self-reported count; PrePilot does not currently track this metric." },
+  { name: "prepilot_usage_hours", label: "PrePilot usage hours", min: 0, step: "0.01", help: "Self-reported total hours; PrePilot does not currently track this metric." }
+];
+
+const CATEGORICAL_FIELDS = [
+  { name: "target_role_match", label: "Target job role", options: TARGET_ROLES, help: "Choose the supported role you are preparing for." },
+  { name: "degree", label: "Degree", options: DEGREES, help: "Choose the degree category supported by this model." },
+  { name: "university_year", label: "University year", options: UNIVERSITY_YEARS, help: "Choose your current year of study." },
+  { name: "specialization", label: "Specialization", options: SPECIALIZATIONS, help: "Choose the closest supported specialization." }
+];
+
+function ModelNumberField({ field, formData, errors, onChange }) {
+  const errorId = `${field.name}-error`;
+  return (
+    <div>
+      <label htmlFor={field.name} className="block text-xs font-semibold text-slate-700 mb-1">
+        {field.label} <span className="text-rose-500">* Required</span>
+      </label>
+      <input
+        id={field.name}
+        type="number"
+        name={field.name}
+        min={field.min}
+        max={field.max}
+        step={field.integer ? "1" : field.step || "any"}
+        value={formData[field.name] ?? ""}
+        onChange={onChange}
+        aria-required="true"
+        aria-invalid={Boolean(errors[field.name])}
+        aria-describedby={errors[field.name] ? `${field.name}-help ${errorId}` : `${field.name}-help`}
+        className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+          errors[field.name] ? "border-rose-400 bg-rose-50/50" : "border-slate-300"
+        }`}
+      />
+      <p id={`${field.name}-help`} className="mt-1 text-[11px] leading-4 text-slate-500">{field.help}</p>
+      {errors[field.name] && <p id={errorId} className="mt-1 text-xs text-rose-700">{errors[field.name]}</p>}
+    </div>
+  );
+}
+
 export default function Assessment() {
-  const { profile, setProfile, predictReadiness, isPredicting, PRESET_PROFILES } = useStudent();
+  const { profile, isLoading } = useStudent();
+
+  if (isLoading) {
+    return <div className="p-6 text-sm text-slate-600">Loading your saved assessment profile...</div>;
+  }
+
+  return <AssessmentForm initialProfile={profile} />;
+}
+
+function AssessmentForm({ initialProfile }) {
+  const { saveProfile, predictReadiness, isPredicting } = useStudent();
+  const profile = initialProfile;
   const navigate = useNavigate();
 
-  const [formData, setFormData] = useState({ ...profile });
+  const [formData, setFormData] = useState({
+    name: profile?.name || "",
+    target_role_match: profile?.target_role_match || "",
+    degree: profile?.degree || "",
+    university_year: profile?.university_year || "",
+    specialization: profile?.specialization || "",
+    ...profile
+  });
   const [errors, setErrors] = useState({});
-  const [activePreset, setActivePreset] = useState("");
+  const [submitError, setSubmitError] = useState("");
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    // Clear validation error on change
+    setSubmitError("");
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: null }));
-    }
-  };
-
-  const applyPreset = (key) => {
-    if (PRESET_PROFILES[key]) {
-      setFormData({ ...PRESET_PROFILES[key] });
-      setActivePreset(key);
-      setErrors({});
     }
   };
 
   const validate = () => {
     const newErrors = {};
 
-    if (!formData.name || !formData.name.trim()) {
-      newErrors.name = "Student name is required.";
-    }
-
-    const cgpa = parseFloat(formData.cgpa);
-    if (isNaN(cgpa) || cgpa < 0 || cgpa > 10) {
-      newErrors.cgpa = "CGPA must be a valid number between 0.0 and 10.0";
-    }
-
-    const scoreFields = [
-      { key: "dsa_score", label: "DSA Score" },
-      { key: "python_score", label: "Python Score" },
-      { key: "java_score", label: "Java Score" },
-      { key: "sql_score", label: "SQL Score" },
-      { key: "dbms_score", label: "DBMS Score" },
-      { key: "communication_score", label: "Communication Score" },
-      { key: "mock_interview_score", label: "Mock Interview Score" },
-    ];
-
-    scoreFields.forEach(({ key, label }) => {
-      const val = parseFloat(formData[key]);
-      if (isNaN(val) || val < 0 || val > 100) {
-        newErrors[key] = `${label} must be between 0 and 100.`;
+    CATEGORICAL_FIELDS.forEach(({ name, label, options }) => {
+      if (formData[name] === UNSUPPORTED_CATEGORY) {
+        newErrors[name] = `${label} is not supported by the saved model; no prediction can be produced for it.`;
+      } else if (!options.includes(formData[name])) {
+        newErrors[name] = `${label} must be selected from the supported options.`;
       }
     });
 
-    const attempted = parseInt(formData.coding_questions_attempted, 10);
-    const solved = parseInt(formData.coding_questions_solved, 10);
+    MODEL_NUMERIC_FIELDS.forEach((field) => {
+      const rawValue = formData[field.name];
+      if (rawValue === undefined || rawValue === null || String(rawValue).trim() === "") {
+        newErrors[field.name] = `${field.label} is required.`;
+        return;
+      }
 
-    if (isNaN(attempted) || attempted < 0) {
-      newErrors.coding_questions_attempted = "Questions attempted must be 0 or greater.";
+      const value = Number(rawValue);
+      if (!Number.isFinite(value)) {
+        newErrors[field.name] = `${field.label} must be a finite number.`;
+      } else if (field.integer && !Number.isInteger(value)) {
+        newErrors[field.name] = `${field.label} must be a whole number.`;
+      } else if (value < field.min || (field.max !== undefined && value > field.max)) {
+        newErrors[field.name] = field.max === undefined
+          ? `${field.label} must be at least ${field.min}.`
+          : `${field.label} must be between ${field.min} and ${field.max}.`;
+      }
+    });
+
+    const attempted = Number(formData.coding_questions_attempted);
+    const solved = Number(formData.coding_questions_solved);
+    if (Number.isFinite(attempted) && Number.isFinite(solved) && solved > attempted) {
+      newErrors.coding_questions_solved = "Solved coding questions cannot exceed attempted questions.";
     }
 
-    if (isNaN(solved) || solved < 0) {
-      newErrors.coding_questions_solved = "Questions solved must be 0 or greater.";
-    } else if (!isNaN(attempted) && solved > attempted) {
-      newErrors.coding_questions_solved = "Solved questions cannot exceed attempted questions.";
+    const difficultyTotal = ["easy_questions_solved", "medium_questions_solved", "hard_questions_solved"]
+      .reduce((total, name) => total + Number(formData[name]), 0);
+    if (Number.isFinite(difficultyTotal) && Number.isFinite(solved) && difficultyTotal > solved) {
+      newErrors.hard_questions_solved = "Difficulty-tier totals cannot exceed total questions solved.";
     }
 
     setErrors(newErrors);
@@ -91,8 +180,23 @@ export default function Assessment() {
       return;
     }
 
-    await predictReadiness(formData);
-    navigate("/readiness");
+    const candidateProfile = {
+      ...formData,
+      ...Object.fromEntries(
+        MODEL_NUMERIC_FIELDS.map(({ name }) => [name, Number(formData[name])])
+      )
+    };
+
+    let profileSaved = false;
+    try {
+      await saveProfile(candidateProfile);
+      profileSaved = true;
+      await predictReadiness(candidateProfile);
+      navigate("/readiness");
+    } catch (requestError) {
+      const detail = requestError.message || "The prediction service could not complete the request.";
+      setSubmitError(profileSaved ? `Your profile was saved, but no readiness prediction was created: ${detail}` : detail);
+    }
   };
 
   return (
@@ -109,94 +213,36 @@ export default function Assessment() {
               Student Profile Assessment
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-1">
-              Enter your academic credentials, technical assessment scores, and coding metrics for AI readiness prediction.
+              Enter all 37 required model features. PrePilot will not estimate or fill in missing values.
             </p>
           </div>
 
-          {/* Preset Buttons for Demo */}
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-            <span className="text-[11px] font-bold text-slate-600 block mb-2 flex items-center gap-1">
-              <Layers className="w-3.5 h-3.5 text-indigo-600" />
-              1-Click Demo Profiles:
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => applyPreset("sde_top")}
-                className={`px-2 py-1 text-xs font-semibold rounded ${
-                  activePreset === "sde_top"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                Top SDE (9.2)
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset("full_stack")}
-                className={`px-2 py-1 text-xs font-semibold rounded ${
-                  activePreset === "full_stack"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                Full Stack (7.9)
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset("data_engineer")}
-                className={`px-2 py-1 text-xs font-semibold rounded ${
-                  activePreset === "data_engineer"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                Data Eng (8.3)
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset("qa_engineer")}
-                className={`px-2 py-1 text-xs font-semibold rounded ${
-                  activePreset === "qa_engineer"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                QA / Support (6.3)
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset("needs_prep")}
-                className={`px-2 py-1 text-xs font-semibold rounded ${
-                  activePreset === "needs_prep"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                Needs Prep (5.1)
-              </button>
-            </div>
-          </div>
         </div>
       </div>
 
       {/* Form Error Banner */}
-      {Object.keys(errors).length > 0 && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-start gap-2.5">
+      {(Object.keys(errors).length > 0 || submitError) && (
+        <div role="alert" className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
           <div>
-            <strong className="font-bold">Please correct the highlighted fields:</strong>
-            <ul className="list-disc list-inside mt-1 space-y-0.5">
-              {Object.values(errors).map((err, i) => (
-                <li key={i}>{err}</li>
-              ))}
-            </ul>
+            {submitError ? (
+              <p>{submitError}</p>
+            ) : (
+              <>
+                <strong className="font-bold">Please correct the highlighted fields:</strong>
+                <ul className="list-disc list-inside mt-1 space-y-0.5">
+                  {Object.values(errors).map((err, i) => (
+                    <li key={i}>{err}</li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
         </div>
       )}
 
       {/* Main Form */}
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} noValidate className="space-y-6">
         {/* Section 1: Academic & Target Goal */}
         <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
           <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 pb-2 border-b border-slate-100">
@@ -206,7 +252,7 @@ export default function Assessment() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Full Name <span className="text-rose-500">*</span>
+                Full Name <span className="text-slate-500">(optional; not a model feature)</span>
               </label>
               <input
                 type="text"
@@ -222,69 +268,82 @@ export default function Assessment() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Target Job Role <span className="text-rose-500">*</span>
+                Target Job Role <span className="text-rose-500">* Required</span>
               </label>
               <select
                 name="target_role_match"
-                value={formData.target_role_match || "Software Development Engineer (SDE)"}
+                value={formData.target_role_match || ""}
                 onChange={handleChange}
+                aria-required="true"
                 className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
               >
-                <option value="Software Development Engineer (SDE)">Software Development Engineer (SDE)</option>
-                <option value="Full Stack Web Developer">Full Stack Web Developer</option>
-                <option value="AI/ML Engineer">AI/ML Engineer</option>
-                <option value="Data Engineer / Analyst">Data Engineer / Analyst</option>
-                <option value="Technical Support / QA Engineer">Technical Support / QA Engineer</option>
+                <option value="" disabled>Select a target role</option>
+                {TARGET_ROLES.map((role) => <option key={role} value={role}>{role}</option>)}
+                <option value={UNSUPPORTED_CATEGORY}>My target role is not listed</option>
               </select>
+              <p className="mt-1 text-[11px] leading-4 text-slate-500">Choose the supported role you are preparing for.</p>
+              {errors.target_role_match && <p className="mt-1 text-xs text-rose-700">{errors.target_role_match}</p>}
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 pt-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Degree</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Degree <span className="text-rose-500">* Required</span>
+              </label>
               <select
                 name="degree"
-                value={formData.degree || "B.Tech"}
+                value={formData.degree || ""}
                 onChange={handleChange}
+                aria-required="true"
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
               >
-                <option value="B.Tech">B.Tech</option>
-                <option value="BCA">BCA</option>
-                <option value="MCA">MCA</option>
-                <option value="M.Tech">M.Tech</option>
-                <option value="B.Sc CS">B.Sc CS</option>
+                <option value="" disabled>Select a degree</option>
+                {DEGREES.map((degree) => <option key={degree} value={degree}>{degree}</option>)}
+                <option value={UNSUPPORTED_CATEGORY}>My degree is not supported</option>
               </select>
+              <p className="mt-1 text-[11px] leading-4 text-slate-500">Choose the degree category supported by this model.</p>
+              {errors.degree && <p className="mt-1 text-xs text-rose-700">{errors.degree}</p>}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">University Year</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                University Year <span className="text-rose-500">* Required</span>
+              </label>
               <select
                 name="university_year"
-                value={formData.university_year || "Fourth Year"}
+                value={formData.university_year || ""}
                 onChange={handleChange}
+                aria-required="true"
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
               >
-                <option value="First Year">First Year</option>
-                <option value="Second Year">Second Year</option>
-                <option value="Third Year">Third Year</option>
-                <option value="Fourth Year">Fourth Year</option>
+                <option value="" disabled>Select your year</option>
+                {UNIVERSITY_YEARS.map((year) => <option key={year} value={year}>{year}</option>)}
+                <option value={UNSUPPORTED_CATEGORY}>My year is not listed</option>
               </select>
+              <p className="mt-1 text-[11px] leading-4 text-slate-500">Choose your current year of study.</p>
+              {errors.university_year && <p className="mt-1 text-xs text-rose-700">{errors.university_year}</p>}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Specialization</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Specialization <span className="text-rose-500">* Required</span>
+              </label>
               <select
                 name="specialization"
-                value={formData.specialization || "CSE"}
+                value={formData.specialization || ""}
                 onChange={handleChange}
+                aria-required="true"
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
               >
-                <option value="CSE">CSE</option>
-                <option value="CSE (AI/ML)">CSE (AI/ML)</option>
-                <option value="IT">IT</option>
-                <option value="ECE">ECE</option>
-                <option value="Other">Other</option>
+                <option value="" disabled>Select a specialization</option>
+                {SPECIALIZATIONS.map((specialization) => (
+                  <option key={specialization} value={specialization}>{specialization}</option>
+                ))}
+                <option value={UNSUPPORTED_CATEGORY}>My specialization is not listed</option>
               </select>
+              <p className="mt-1 text-[11px] leading-4 text-slate-500">Choose the closest supported specialization.</p>
+              {errors.specialization && <p className="mt-1 text-xs text-rose-700">{errors.specialization}</p>}
             </div>
 
             <div>
@@ -304,204 +363,57 @@ export default function Assessment() {
                   errors.cgpa ? "border-rose-400 bg-rose-50/50" : "border-slate-300"
                 }`}
               />
+              <p className="mt-1 text-[11px] leading-4 text-slate-500">Your cumulative grade point average on a 0–10 scale.</p>
+              {errors.cgpa && <p className="mt-1 text-xs text-rose-700">{errors.cgpa}</p>}
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+            {MODEL_NUMERIC_FIELDS.slice(0, 1).map((field) => (
+              <ModelNumberField key={field.name} field={field} formData={formData} errors={errors} onChange={handleChange} />
+            ))}
+            {MODEL_NUMERIC_FIELDS.slice(2, 4).map((field) => (
+              <ModelNumberField key={field.name} field={field} formData={formData} errors={errors} onChange={handleChange} />
+            ))}
           </div>
         </div>
 
         {/* Section 2: Technical Scores */}
         <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
           <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 pb-2 border-b border-slate-100">
-            2. Core Technical Assessment Scores (0 - 100)
+            2. Academic and Technical Scores
           </h3>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                DSA Score <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="number"
-                name="dsa_score"
-                value={formData.dsa_score ?? ""}
-                onChange={handleChange}
-                placeholder="0-100"
-                className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  errors.dsa_score ? "border-rose-400" : "border-slate-300"
-                }`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Python Score <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="number"
-                name="python_score"
-                value={formData.python_score ?? ""}
-                onChange={handleChange}
-                placeholder="0-100"
-                className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  errors.python_score ? "border-rose-400" : "border-slate-300"
-                }`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Java Score <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="number"
-                name="java_score"
-                value={formData.java_score ?? ""}
-                onChange={handleChange}
-                placeholder="0-100"
-                className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  errors.java_score ? "border-rose-400" : "border-slate-300"
-                }`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                SQL Score <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="number"
-                name="sql_score"
-                value={formData.sql_score ?? ""}
-                onChange={handleChange}
-                placeholder="0-100"
-                className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  errors.sql_score ? "border-rose-400" : "border-slate-300"
-                }`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                DBMS Score <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="number"
-                name="dbms_score"
-                value={formData.dbms_score ?? ""}
-                onChange={handleChange}
-                placeholder="0-100"
-                className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  errors.dbms_score ? "border-rose-400" : "border-slate-300"
-                }`}
-              />
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+            {MODEL_NUMERIC_FIELDS.slice(4, 20).map((field) => (
+              <ModelNumberField key={field.name} field={field} formData={formData} errors={errors} onChange={handleChange} />
+            ))}
           </div>
         </div>
 
-        {/* Section 3: Interview, Coding & Portfolio */}
+        {/* Section 3: Experience, Practice, and Portfolio */}
         <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
           <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700 pb-2 border-b border-slate-100">
-            3. Soft Skills, Coding Activity & Portfolio
+            3. Experience, Practice, and Portfolio
           </h3>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Communication Score (0-100) <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="number"
-                name="communication_score"
-                value={formData.communication_score ?? ""}
-                onChange={handleChange}
-                placeholder="0-100"
-                className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  errors.communication_score ? "border-rose-400" : "border-slate-300"
-                }`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Mock Interview Score (0-100) <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="number"
-                name="mock_interview_score"
-                value={formData.mock_interview_score ?? ""}
-                onChange={handleChange}
-                placeholder="0-100"
-                className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  errors.mock_interview_score ? "border-rose-400" : "border-slate-300"
-                }`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Questions Attempted <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="number"
-                name="coding_questions_attempted"
-                value={formData.coding_questions_attempted ?? ""}
-                onChange={handleChange}
-                placeholder="e.g. 400"
-                className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  errors.coding_questions_attempted ? "border-rose-400" : "border-slate-300"
-                }`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Questions Solved <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="number"
-                name="coding_questions_solved"
-                value={formData.coding_questions_solved ?? ""}
-                onChange={handleChange}
-                placeholder="e.g. 320"
-                className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  errors.coding_questions_solved ? "border-rose-400" : "border-slate-300"
-                }`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Projects Completed
-              </label>
-              <input
-                type="number"
-                name="projects_count"
-                value={formData.projects_count ?? ""}
-                onChange={handleChange}
-                placeholder="e.g. 4"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Certifications Count
-              </label>
-              <input
-                type="number"
-                name="certifications_count"
-                value={formData.certifications_count ?? ""}
-                onChange={handleChange}
-                placeholder="e.g. 2"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            {MODEL_NUMERIC_FIELDS.slice(20).map((field) => (
+              <ModelNumberField key={field.name} field={field} formData={formData} errors={errors} onChange={handleChange} />
+            ))}
           </div>
+
+          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+            Resume score, PrePilot tests taken, and PrePilot usage hours are not calculated or tracked by this app.
+            Enter only values you already know; leave unknown values empty. A readiness prediction will remain unavailable
+            until every required model input is supplied.
+          </p>
         </div>
 
         {/* Submit Button & Status */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
           <p className="text-xs text-slate-500">
-            Clicking predict will evaluate your candidate profile using the Random Forest classifier.
+            All 37 model inputs are required. No values are estimated, imputed, or filled automatically.
           </p>
 
           <button

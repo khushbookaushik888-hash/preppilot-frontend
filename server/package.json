@@ -1,0 +1,21 @@
+{
+  "name": "preppilot-backend",
+  "version": "2.0.0",
+  "description": "PrePilot 2.0 Application Backend (Express + Relational Store)",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node test/backend_test.js && node test/http_security_test.js && node test/google_auth_test.js && node test/data_store_safety_test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "google-auth-library": "^11.3.4",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1"
+  }
+}

@@ -2,10 +2,10 @@
   "status": "PASS",
   "loading_time": {
     "model_size_mb": 10.81,
-    "cold_load_s": 0.6796,
-    "mean_load_s": 0.4963,
-    "min_load_s": 0.3939,
-    "max_load_s": 0.6796
+    "cold_load_s": 0.5951,
+    "mean_load_s": 0.404,
+    "min_load_s": 0.2687,
+    "max_load_s": 0.5951
   },
   "prediction_consistency": {
     "samples_tested": 500,
@@ -14,11 +14,11 @@
   },
   "latency_benchmark_ms": {
     "runs": 100,
-    "mean_ms": 133.401,
-    "median_ms": 132.938,
-    "p95_ms": 162.485,
-    "min_ms": 98.697,
-    "max_ms": 208.454
+    "mean_ms": 115.699,
+    "median_ms": 109.894,
+    "p95_ms": 153.987,
+    "min_ms": 77.29,
+    "max_ms": 228.477
   },
   "test_profiles": [
     {
@@ -31,21 +31,16 @@
         "Good": 0.07,
         "Poor": 0.0
       },
-      "inference_time_ms": 136.261,
+      "inference_time_ms": 97.546,
       "warning_count": 0
     },
     {
       "name": "Profile 2: Competent Candidate (Full Stack Web Developer Target)",
-      "predicted_class": "Good",
-      "confidence": 0.8,
-      "probabilities": {
-        "Average": 0.0,
-        "Excellent": 0.2,
-        "Good": 0.8,
-        "Poor": 0.0
-      },
-      "inference_time_ms": 129.77,
-      "warning_count": 0
+      "predicted_class": null,
+      "confidence": null,
+      "probabilities": null,
+      "inference_time_ms": 0.236,
+      "warning_count": 1
     },
     {
       "name": "Profile 3: Data Specialist Candidate (Data Engineer / Analyst Target)",
@@ -57,7 +52,7 @@
         "Good": 0.18,
         "Poor": 0.0
       },
-      "inference_time_ms": 135.79,
+      "inference_time_ms": 100.1,
       "warning_count": 0
     },
     {
@@ -70,7 +65,7 @@
         "Good": 0.01,
         "Poor": 0.05
       },
-      "inference_time_ms": 134.999,
+      "inference_time_ms": 118.29,
       "warning_count": 0
     },
     {
@@ -83,21 +78,16 @@
         "Good": 0.0,
         "Poor": 0.98
       },
-      "inference_time_ms": 142.732,
+      "inference_time_ms": 111.716,
       "warning_count": 0
     },
     {
       "name": "Profile 6: Edge Case with Missing Fields & Unseen Category",
-      "predicted_class": "Good",
-      "confidence": 0.65,
-      "probabilities": {
-        "Average": 0.3,
-        "Excellent": 0.01,
-        "Good": 0.65,
-        "Poor": 0.04
-      },
-      "inference_time_ms": 129.668,
-      "warning_count": 36
+      "predicted_class": null,
+      "confidence": null,
+      "probabilities": null,
+      "inference_time_ms": 0.097,
+      "warning_count": 37
     }
   ]
 }

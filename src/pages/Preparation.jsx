@@ -1,231 +1,212 @@
-import React, { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Compass,
-  CheckCircle2,
-  Calendar,
-  Code2,
-  BookOpen,
   ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  LoaderCircle,
+  RefreshCw,
   Sparkles,
-  Target,
-  ListTodo,
-  ExternalLink,
-  Layers
+  Target
 } from "lucide-react";
-import { useStudent } from "../context/StudentContext";
+import { planApi } from "../services/api";
+
+function evidenceDescription(evidence) {
+  if (evidence.source === "target_role_mapping") {
+    return `Target role mapping${evidence.requirement_status ? ` · ${evidence.requirement_status}` : ""}`;
+  }
+  if (evidence.source === "claim_assessment") {
+    return `Assessed resume claim${evidence.assessment_status ? ` · ${evidence.assessment_status}` : ""}`;
+  }
+  if (evidence.source === "practical_scenario") {
+    return `Recorded practical scenario · score ${evidence.score}/5`;
+  }
+  return "Verified candidate evidence";
+}
+
+function formatCreatedAt(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
+}
 
 export default function Preparation() {
-  const { profile, prediction } = useStudent();
+  const [plan, setPlan] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [error, setError] = useState("");
 
-  // Interactive checklist state
-  const [completedGoals, setCompletedGoals] = useState({
-    "goal-1": true,
-    "goal-2": false,
-    "goal-3": false,
-    "goal-4": true,
-    "goal-5": false,
-    "goal-6": false,
-  });
-
-  const toggleGoal = (id) => {
-    setCompletedGoals((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
+  const loadPlan = async () => {
+    setIsLoading(true);
+    setError("");
+    try {
+      const result = await planApi.current();
+      setPlan(Array.isArray(result.plan) ? result.plan : []);
+    } catch (requestError) {
+      setPlan([]);
+      setError(requestError.message || "Personalized recommendations are currently unavailable.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const totalGoals = Object.keys(completedGoals).length;
-  const completedCount = Object.values(completedGoals).filter(Boolean).length;
-  const progressPct = Math.round((completedCount / totalGoals) * 100);
+  useEffect(() => {
+    let active = true;
+    planApi.current()
+      .then((result) => {
+        if (active) setPlan(Array.isArray(result.plan) ? result.plan : []);
+      })
+      .catch((requestError) => {
+        if (active) {
+          setPlan([]);
+          setError(requestError.message || "Personalized recommendations are currently unavailable.");
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  // Recommended topics tailored based on student scores
-  const roadmapWeeks = [
-    {
-      week: "Week 1: Data Structures Foundation",
-      focus: "Arrays, Two Pointers & Binary Search",
-      goals: [
-        { id: "goal-1", text: "Solve 15 LeetCode Mediums on Two-Pointers and Sliding Window" },
-        { id: "goal-2", text: "Implement Binary Search variations (rotated array, search range)" },
-      ],
-      topics: ["Two Pointers", "Sliding Window", "Binary Search", "Hash Maps"],
-      status: "In Progress",
-    },
-    {
-      week: "Week 2: Advanced Data Structures & Recursion",
-      focus: "Trees, Graphs & Depth-First Search",
-      goals: [
-        { id: "goal-3", text: "Master Binary Tree Traversals (BFS, DFS, Level Order)" },
-        { id: "goal-4", text: "Solve 10 LeetCode Medium questions on Lowest Common Ancestor & Tree Inversion" },
-      ],
-      topics: ["Binary Search Tree", "BFS / DFS", "Recursion", "Tries"],
-      status: "Upcoming",
-    },
-    {
-      week: "Week 3: Core CS & System Fundamentals",
-      focus: "DBMS Normalization, SQL & Operating Systems",
-      goals: [
-        { id: "goal-5", text: "Write complex SQL JOINs, GROUP BY and Window Functions" },
-        { id: "goal-6", text: "Revise OS Process Scheduling, Threads, Deadlocks and Virtual Memory" },
-      ],
-      topics: ["SQL Window Functions", "B-Tree Indexing", "ACID Properties", "Deadlocks"],
-      status: "Upcoming",
-    },
-    {
-      week: "Week 4: Mock Interviews & Behavioral Rounds",
-      focus: "System Design Basics & STAR Method Responses",
-      goals: [
-        { id: "goal-7", text: "Conduct 2 AI Mock Interviews with speech/answer timing" },
-        { id: "goal-8", text: "Prepare 5 STAR method stories for behavioral and leadership questions" },
-      ],
-      topics: ["System Architecture", "STAR Method", "Behavioral Interview", "Resume Defense"],
-      status: "Upcoming",
-    },
-  ];
+  const toggleStatus = async (item) => {
+    setBusyId(item.recommendation_id);
+    setError("");
+    try {
+      const result = await planApi.toggle(item.recommendation_id);
+      setPlan((current) => current.map((entry) =>
+        entry.recommendation_id === item.recommendation_id ? result.item : entry
+      ));
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update this recommendation.");
+    } finally {
+      setBusyId("");
+    }
+  };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      {/* Banner */}
-      <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-indigo-600 text-xs font-bold uppercase tracking-wider mb-1">
-            <Compass className="w-4 h-4" />
-            <span>Structured Interview Roadmap</span>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <section className="rounded-2xl bg-gradient-to-r from-indigo-950 via-indigo-900 to-slate-900 p-6 text-white shadow-sm sm:p-8">
+        <div className="flex items-start gap-4">
+          <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/10 sm:flex">
+            <Sparkles className="h-6 w-6 text-indigo-200" aria-hidden="true" />
           </div>
-          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Personalized Preparation Plan
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Curated roadmap tailored for <strong className="text-slate-800">{profile.target_role_match || "Software Development Engineer (SDE)"}</strong> candidates currently rated <strong className="text-indigo-600">{prediction.predicted_class}</strong>.
-          </p>
-        </div>
-
-        {/* Overall Completion Metric */}
-        <div className="p-4 bg-indigo-50 border border-indigo-100 rounded-xl min-w-[200px]">
-          <div className="flex items-center justify-between text-xs mb-1.5">
-            <span className="font-semibold text-indigo-950">Milestone Progress:</span>
-            <span className="font-bold text-indigo-700">{progressPct}%</span>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-200">
+              Evidence-based preparation
+            </p>
+            <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+              Your preparation recommendations
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-indigo-100">
+              Recommendations are shown only when supported by your confirmed resume claims,
+              target-role evidence, or recorded practical assessments.
+            </p>
           </div>
-          <div className="w-full bg-indigo-200/60 rounded-full h-2.5 overflow-hidden">
-            <div
-              className="bg-indigo-600 h-2.5 rounded-full transition-all duration-500"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-          <span className="text-[11px] text-indigo-600 mt-1 block text-right font-medium">
-            {completedCount} of {totalGoals} tasks completed
-          </span>
         </div>
-      </div>
+      </section>
 
-      {/* Demo Notice */}
-      <div className="p-4 bg-slate-100 border border-slate-200 rounded-xl text-slate-600 text-xs flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
-          <span>
-            <strong>Demo Plan Notice:</strong> These curated study topics are sample benchmarks aligned with our 1,446 LeetCode topic database. Interactive weekly tasks are clickable.
-          </span>
-        </div>
-        <span className="px-2 py-0.5 bg-slate-200 text-slate-700 text-[10px] font-bold rounded">
-          Curated Blueprint
-        </span>
-      </div>
-
-      {/* 4-Week Roadmap Cards */}
-      <div className="space-y-4">
-        {roadmapWeeks.map((week, idx) => (
-          <div
-            key={idx}
-            className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm space-y-4"
+      {error && (
+        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <p>{error}</p>
+          <button
+            type="button"
+            onClick={loadPlan}
+            className="mt-3 inline-flex items-center gap-2 font-semibold text-amber-900 underline"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div>
-                <span className="text-xs font-bold text-indigo-600 uppercase tracking-wider block">
-                  {week.week}
-                </span>
-                <h3 className="text-base font-bold text-slate-900 mt-0.5">
-                  {week.focus}
-                </h3>
-              </div>
-              <span
-                className={`self-start sm:self-auto px-2.5 py-1 rounded-full text-xs font-semibold ${
-                  idx === 0
-                    ? "bg-indigo-100 text-indigo-800"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {week.status}
-              </span>
-            </div>
-
-            {/* Checklist items */}
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
-                <ListTodo className="w-3.5 h-3.5" />
-                <span>Weekly Action Goals (Click to toggle completion)</span>
-              </h4>
-              <div className="space-y-2">
-                {week.goals.map((g) => {
-                  const isDone = completedGoals[g.id];
-                  return (
-                    <label
-                      key={g.id}
-                      onClick={() => toggleGoal(g.id)}
-                      className={`flex items-start gap-3 p-3 rounded-xl border text-xs cursor-pointer transition select-none ${
-                        isDone
-                          ? "bg-emerald-50/60 border-emerald-200 text-slate-800 line-through opacity-80"
-                          : "bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100/80"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={!!isDone}
-                        onChange={() => {}}
-                        className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
-                      />
-                      <span className="flex-1 font-medium">{g.text}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Key Topics Tag Cloud */}
-            <div className="pt-2">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-2">
-                Key Topics to Master:
-              </span>
-              <div className="inline-flex flex-wrap gap-1.5 mt-1 sm:mt-0">
-                {week.topics.map((t) => (
-                  <span
-                    key={t}
-                    className="px-2.5 py-1 text-xs font-medium bg-slate-100 text-slate-700 rounded-lg border border-slate-200/80"
-                  >
-                    {t}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Target Companies Callout */}
-      <div className="p-6 bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
-        <div>
-          <h3 className="text-base font-bold">Ready to measure up against actual companies?</h3>
-          <p className="text-xs text-slate-300 mt-1">
-            Check verified hiring standards across product leaders and IT services ahead of Phase 2 matching.
-          </p>
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Try again
+          </button>
         </div>
-        <Link
-          to="/companies"
-          className="px-5 py-2.5 text-xs font-bold text-slate-900 bg-white rounded-xl hover:bg-slate-100 transition shadow-sm shrink-0 flex items-center gap-1.5"
-        >
-          <span>Explore Companies</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
-      </div>
+      )}
+
+      {isLoading ? (
+        <div role="status" className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+          <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+          Loading evidence-based recommendations…
+        </div>
+      ) : plan.length > 0 ? (
+        <div className="space-y-4">
+          {plan.map((item) => {
+            const completed = item.completion_status === "Completed";
+            const createdAt = formatCreatedAt(item.created_at);
+            return (
+              <article
+                key={item.recommendation_id}
+                className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6"
+              >
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800">
+                        <Target className="h-3.5 w-3.5" aria-hidden="true" />
+                        {item.skill_tag}
+                      </span>
+                      {item.priority && (
+                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                          {item.priority} priority
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-3 text-sm font-semibold text-slate-900">{item.reason}</p>
+                    <div className="mt-4 grid gap-3 md:grid-cols-2">
+                      <div className="rounded-xl bg-slate-50 p-3">
+                        <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">Practice task</h3>
+                        <p className="mt-1 text-sm text-slate-800">{item.practice_task}</p>
+                      </div>
+                      {item.expected_outcome && (
+                        <div className="rounded-xl bg-slate-50 p-3">
+                          <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">Expected outcome</h3>
+                          <p className="mt-1 text-sm text-slate-800">{item.expected_outcome}</p>
+                        </div>
+                      )}
+                    </div>
+                    {item.measurable_completion_condition && (
+                      <p className="mt-3 text-sm text-slate-700">
+                        <strong>Completion evidence:</strong> {item.measurable_completion_condition}
+                      </p>
+                    )}
+                    <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                      <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Evidence: {evidenceDescription(item.evidence || {})}</span>
+                      {createdAt && <span>· Created {createdAt}</span>}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busyId === item.recommendation_id}
+                    onClick={() => toggleStatus(item)}
+                    className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-60 ${
+                      completed
+                        ? "border border-emerald-200 bg-emerald-50 text-emerald-800"
+                        : "bg-indigo-600 text-white hover:bg-indigo-700"
+                    }`}
+                  >
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    {completed ? "Mark pending" : "Mark complete"}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : !error ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center sm:p-8">
+          <h3 className="text-lg font-bold text-slate-900">Not enough evidence for personalized recommendations yet</h3>
+          <p className="mt-2 text-sm text-slate-600">
+            Confirm accurate resume claims, map a target role, and complete interview or practical assessments.
+            General guidance is not presented as a personalized insight.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link to="/resume" className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">
+              Review resume claims <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link to="/interview-practice" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">
+              Practice interview
+            </Link>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

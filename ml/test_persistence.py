@@ -297,7 +297,7 @@ def run_persistence_tests():
                 "dsa_score": 120.0, # Out-of-bounds score (triggers clamping)
                 "coding_questions_solved": -10, # Negative count (triggers clamping)
                 "target_role_match": "Cybersecurity Analyst", # Unseen role
-                # 25+ numeric features intentionally omitted to test imputer fallback
+                # Required numeric features intentionally omitted; prediction must be unavailable
             }
         }
     ]
@@ -314,7 +314,10 @@ def run_persistence_tests():
             "warning_count": len(res.get("warnings", []))
         })
         print(f"\n  [{test_case['name']}]")
-        print(f"    Predicted Readiness: {res['predicted_class']} (Confidence: {res['confidence']*100:.1f}%)")
+        if res["status"] == "success":
+            print(f"    Predicted Readiness: {res['predicted_class']} (Confidence: {res['confidence']*100:.1f}%)")
+        else:
+            print("    Predicted Readiness: unavailable (missing or invalid required input)")
         print(f"    Class Probabilities: {res['probabilities']}")
         print(f"    Inference Latency:   {res['inference_time_ms']:.3f} ms")
         if res.get("warnings"):

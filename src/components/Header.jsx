@@ -1,32 +1,36 @@
-import React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   Menu,
   Briefcase,
-  Zap,
-  Sparkles,
   PlusCircle,
-  Activity,
-  Layers
+  LogOut
 } from "lucide-react";
 import { useStudent } from "../context/StudentContext";
+import { useAuth } from "../hooks/useAuth";
 
 export default function Header({ onMenuClick, title = "Dashboard" }) {
-  const { profile, prediction, isLiveMLConnected, loadPreset, predictReadiness } = useStudent();
+  const { profile, isLiveMLConnected } = useStudent();
+  const { logout, user } = useAuth();
   const navigate = useNavigate();
 
-  const handlePresetSelect = async (e) => {
-    const key = e.target.value;
-    if (!key) return;
-    const loadedData = loadPreset(key);
-    if (loadedData) {
-      await predictReadiness(loadedData);
-    }
-  };
-
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 bg-white/90 backdrop-blur-md border-b border-slate-200/80 sm:px-6">
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-3 backdrop-blur-md sm:px-6">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <span className="hidden text-xs font-medium text-slate-600 sm:inline">
+          {user?.name}
+        </span>
+        <button
+          aria-label="Log out"
+          onClick={() => {
+            logout();
+            navigate("/login", { replace: true });
+          }}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Log out</span>
+        </button>
+
         <button
           onClick={onMenuClick}
           className="p-2 text-slate-600 rounded-lg lg:hidden hover:bg-slate-100 focus:outline-none"
@@ -35,40 +39,22 @@ export default function Header({ onMenuClick, title = "Dashboard" }) {
           <Menu className="w-5 h-5" />
         </button>
 
-        <div>
-          <h1 className="text-lg font-bold text-slate-900 tracking-tight">
+        <div className="min-w-0">
+          <h1 className="max-w-[95px] truncate text-sm font-bold tracking-tight text-slate-900 sm:max-w-none sm:text-lg">
             {title}
           </h1>
           <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500">
             <span>Target Role:</span>
             <span className="font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100 flex items-center gap-1">
               <Briefcase className="w-3 h-3" />
-              {profile.target_role_match || "Software Development Engineer (SDE)"}
+              {profile?.target_role_match || "No target role selected"}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        {/* Quick Demo Preset Selector for fast college demonstration */}
-        <div className="hidden md:flex items-center gap-1.5 bg-slate-100 rounded-lg p-1 border border-slate-200">
-          <Layers className="w-3.5 h-3.5 text-slate-500 ml-1.5" />
-          <span className="text-[11px] font-semibold text-slate-600">Demo Preset:</span>
-          <select
-            onChange={handlePresetSelect}
-            defaultValue=""
-            className="text-xs bg-white text-slate-800 border border-slate-200 rounded px-2 py-1 font-medium focus:outline-none cursor-pointer"
-          >
-            <option value="" disabled>Select Candidate Profile</option>
-            <option value="sde_top">Top-Tier SDE (Excellent)</option>
-            <option value="full_stack">Full-Stack Dev (Good)</option>
-            <option value="data_engineer">Data Engineer (Excellent)</option>
-            <option value="qa_engineer">QA / Tech Support (Average)</option>
-            <option value="needs_prep">Junior AI/ML (Poor)</option>
-          </select>
-        </div>
-
-        {/* Live ML / Demo Badge */}
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        {/* Live ML status badge */}
         <div
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
             isLiveMLConnected
@@ -78,7 +64,7 @@ export default function Header({ onMenuClick, title = "Dashboard" }) {
           title={
             isLiveMLConnected
               ? "Connected to real Random Forest Model (Model Test-Set Accuracy (12,000 Held-Out Records): 92.89%)"
-              : "Running in frontend demo simulation mode"
+              : "Prediction unavailable"
           }
         >
           <span
@@ -87,17 +73,17 @@ export default function Header({ onMenuClick, title = "Dashboard" }) {
             }`}
           />
           <span className="hidden sm:inline">
-            {isLiveMLConnected ? "Live ML Connected" : "Demo Mode"}
+            {isLiveMLConnected ? "Live ML Connected" : "Prediction Unavailable"}
           </span>
         </div>
 
         {/* Action Button */}
         <button
           onClick={() => navigate("/assessment")}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition shadow-sm shadow-indigo-500/20"
+          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-700 sm:px-3"
         >
           <PlusCircle className="w-3.5 h-3.5" />
-          <span>New Assessment</span>
+          <span className="hidden sm:inline">New Assessment</span>
         </button>
       </div>
     </header>

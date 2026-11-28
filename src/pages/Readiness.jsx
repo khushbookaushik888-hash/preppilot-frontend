@@ -1,24 +1,44 @@
-import React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
-  Target,
-  Sparkles,
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
   TrendingUp,
   BrainCircuit,
-  Info,
   Clock,
   Briefcase,
-  ChevronRight,
   RotateCcw
 } from "lucide-react";
 import { useStudent } from "../context/StudentContext";
 
 export default function Readiness() {
-  const { profile, prediction, isLiveMLConnected } = useStudent();
+  const { profile, prediction, isLoading, error } = useStudent();
   const navigate = useNavigate();
+
+  if (isLoading) {
+    return <div className="p-6 text-sm text-slate-600">Loading your saved readiness data...</div>;
+  }
+  if (error) {
+    return <div className="p-6 rounded-xl border border-rose-200 bg-rose-50 text-sm text-rose-800">{error}</div>;
+  }
+  if (!profile) {
+    return (
+      <div className="p-8 rounded-2xl border border-slate-200 bg-white text-center">
+        <h2 className="text-xl font-bold text-slate-900">Assessment not completed</h2>
+        <p className="mt-2 text-sm text-slate-600">Complete the candidate assessment to receive a genuine readiness prediction.</p>
+        <button onClick={() => navigate("/assessment")} className="mt-4 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Start assessment</button>
+      </div>
+    );
+  }
+  if (!prediction || prediction.status !== "success" || prediction.mode !== "live_ml") {
+    return (
+      <div className="p-8 rounded-2xl border border-amber-200 bg-amber-50">
+        <h2 className="text-xl font-bold text-slate-900">Readiness prediction unavailable</h2>
+        <p className="mt-2 text-sm text-slate-700">Your readiness prediction is currently unavailable. Please try again when the prediction service is available.</p>
+        <button onClick={() => navigate("/assessment")} className="mt-4 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Try again</button>
+      </div>
+    );
+  }
 
   const getTierDetails = (tier) => {
     switch (tier) {
@@ -63,12 +83,7 @@ export default function Readiness() {
   };
 
   const details = getTierDetails(prediction.predicted_class);
-  const probabilities = prediction.probabilities || {
-    Poor: 0.05,
-    Average: 0.15,
-    Good: 0.70,
-    Excellent: 0.10,
-  };
+  const probabilities = prediction.probabilities;
 
   // Determine strengths & gaps
   const strengths = [];
@@ -89,8 +104,6 @@ export default function Readiness() {
   if (profile.sql_score >= 80) strengths.push(`Proficient SQL & Query Optimization (${profile.sql_score}%)`);
   if (profile.python_score >= 80) strengths.push(`High Python Proficiency (${profile.python_score}%)`);
 
-  if (strengths.length === 0) strengths.push("Eager learner with a blank canvas for improvement");
-  if (gaps.length === 0) gaps.push("Maintain consistency and practice system design for senior rounds");
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -103,7 +116,7 @@ export default function Readiness() {
             <span className="text-slate-500">
               {prediction.mode === "live_ml"
                 ? "Evaluated using Persistent Scikit-learn Random Forest Pipeline"
-                : "Evaluated in Demo Simulation Mode"}
+                : "Genuine model prediction unavailable"}
             </span>
           </div>
 
@@ -122,7 +135,7 @@ export default function Readiness() {
               />
               {prediction.mode === "live_ml"
                 ? "Model Test-Set Accuracy (12,000 Held-Out Records): 92.89%"
-                : "Demo Mode (Simulated)"}
+                : "Prediction Unavailable"}
             </span>
           </div>
         </div>
@@ -132,9 +145,11 @@ export default function Readiness() {
           <span>
             Prediction Pipeline Execution Time:{" "}
             <strong className="text-slate-800 font-semibold">
-              {prediction.inference_time_ms ? `${prediction.inference_time_ms} ms` : "< 15 ms"}
+              {Number.isFinite(prediction.inference_time_ms)
+                ? `${prediction.inference_time_ms} ms`
+                : "Unavailable"}
             </strong>{" "}
-            (including validation, imputation and inference)
+            (including validation and model inference)
           </span>
         </div>
       </div>
@@ -280,7 +295,7 @@ export default function Readiness() {
             onClick={() => navigate("/preparation")}
             className="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition shadow-sm flex items-center gap-1.5"
           >
-            <span>View Preparation Roadmap</span>
+            <span>View preparation recommendations</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

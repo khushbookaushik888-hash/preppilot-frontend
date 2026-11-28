@@ -1,17 +1,11 @@
-import React from "react";
 import { Link } from "react-router-dom";
 import {
   Compass,
   ArrowRight,
-  CheckCircle2,
   BrainCircuit,
   BarChart3,
   Building2,
   Sparkles,
-  Award,
-  BookOpen,
-  Users,
-  Target
 } from "lucide-react";
 import { useStudent } from "../context/StudentContext";
 
@@ -40,6 +34,15 @@ export default function Landing() {
           <nav className="flex items-center gap-3 sm:gap-6">
             <Link to="/dashboard" className="text-sm font-semibold text-slate-600 hover:text-indigo-600 transition">
               Dashboard
+            </Link>
+            <Link to="/login" className="text-sm font-semibold text-slate-600 hover:text-indigo-600 transition">
+              Log in
+            </Link>
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition shadow-sm shadow-indigo-500/20"
+            >
+              Create account
             </Link>
             <Link to="/companies" className="text-sm font-semibold text-slate-600 hover:text-indigo-600 transition hidden sm:inline-block">
               Companies

@@ -1,23 +1,40 @@
-import React from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  User,
   GraduationCap,
   Briefcase,
   Award,
   Code2,
-  Calendar,
-  CheckCircle2,
   Edit3,
-  Layers,
   ArrowRight,
   ShieldCheck
 } from "lucide-react";
 import { useStudent } from "../context/StudentContext";
+import { useAuth } from "../hooks/useAuth";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 
 export default function Profile() {
   const { profile, prediction } = useStudent();
+  const { user, linkGoogle } = useAuth();
   const navigate = useNavigate();
+  const [linkPassword, setLinkPassword] = useState("");
+
+  if (!profile) {
+    return (
+      <div className="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-8 text-center">
+        <h2 className="text-xl font-bold text-slate-900">No assessment profile yet</h2>
+        <p className="mt-2 text-sm text-slate-600">
+          Your student profile will appear here after you complete and save an assessment.
+        </p>
+        <button
+          onClick={() => navigate("/assessment")}
+          className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white"
+        >
+          Start assessment
+        </button>
+      </div>
+    );
+  }
 
   const academicInfo = [
     { label: "Degree", value: profile.degree || "B.Tech" },
@@ -42,6 +59,14 @@ export default function Profile() {
     { label: "Portfolio Projects", value: profile.projects_count || 0 },
     { label: "Certifications", value: profile.certifications_count || 0 },
   ];
+
+  const handleGoogleLink = async ({ credential, state }) => {
+    if (!linkPassword) {
+      throw new Error("Enter your PrePilot password before linking Google.");
+    }
+    await linkGoogle({ credential, state, password: linkPassword });
+    setLinkPassword("");
+  };
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -135,6 +160,46 @@ export default function Profile() {
             ))}
           </div>
         </div>
+
+        <section
+          aria-labelledby="account-security-heading"
+          className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm space-y-4"
+        >
+          <h3
+            className="text-sm font-bold uppercase tracking-wider text-slate-700 pb-2 border-b border-slate-100 flex items-center gap-2"
+            id="account-security-heading"
+          >
+            <ShieldCheck className="w-4 h-4 text-indigo-600" />
+            <span>Account security</span>
+          </h3>
+          {user?.google_linked ? (
+            <p className="text-sm text-slate-600" role="status">
+              Google sign-in is linked to <strong>{user.email}</strong>.
+            </p>
+          ) : (
+            <div className="max-w-md space-y-3">
+              <p className="text-sm text-slate-600">
+                Verify your password and Google account to link them. The verified Google email must match your PrePilot email ({user?.email}).
+              </p>
+              <label className="block text-sm font-medium text-slate-700" htmlFor="link-google-password">
+                PrePilot password
+              </label>
+              <input
+                autoComplete="current-password"
+                className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+                id="link-google-password"
+                onChange={(event) => setLinkPassword(event.target.value)}
+                type="password"
+                value={linkPassword}
+              />
+              <GoogleSignInButton
+                action="link"
+                disabled={!linkPassword}
+                onCredential={handleGoogleLink}
+              />
+            </div>
+          )}
+        </section>
       </div>
 
       {/* Technical Assessment Scores Card */}
